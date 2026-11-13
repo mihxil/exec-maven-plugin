@@ -356,6 +356,43 @@ class ExecMojoTest {
         verify(log).debug(eq("Command execution failed."), any(Throwable.class));
     }
 
+    // GH-334
+    @Test
+    void pathOptionFollowedByAnotherOptionKeepsBoth() throws Exception {
+        setVariableValueToObject(mojo, "forceJava", true);
+        setVariableValueToObject(mojo, "longModulepath", true);
+        mojo.setArguments(Arrays.asList("-p", "-q", "-r"));
+
+        mojo.execute();
+
+        checkMojo(SOME_EXECUTABLE + " -p -q -r");
+    }
+
+    // GH-334
+    @Test
+    void classpathOptionFollowedByAnotherSpecialOptionKeepsBoth() throws Exception {
+        setVariableValueToObject(mojo, "forceJava", true);
+        setVariableValueToObject(mojo, "longModulepath", true);
+        setVariableValueToObject(mojo, "longClasspath", true);
+        mojo.setArguments(Arrays.asList("-classpath", "--module-path", "-p", "-cp", "-q"));
+
+        mojo.execute();
+
+        checkMojo(SOME_EXECUTABLE + " -classpath --module-path -p -cp -q");
+    }
+
+    // GH-334
+    @Test
+    void trailingPathOptionIsKept() throws Exception {
+        setVariableValueToObject(mojo, "forceJava", true);
+        setVariableValueToObject(mojo, "longModulepath", true);
+        mojo.setArguments(Arrays.asList("-q", "-p"));
+
+        mojo.execute();
+
+        checkMojo(SOME_EXECUTABLE + " -q -p");
+    }
+
     @Test
     void overrides() throws Exception {
         mojo.systemProperties.put("exec.args", "-f pom.xml");
@@ -420,6 +457,29 @@ class ExecMojoTest {
 
         // then
         assertTrue(Paths.get("target", "dist", "mails").toFile().exists(), "dir should have been created");
+    }
+
+    @Test
+    @InjectMojo(goal = "exec", pom = "src/test/projects/project22/pom.xml")
+    void exec_uses_arguments_as_file(ExecMojo execMojo) throws Exception {
+        // given
+        String testJavaPath;
+
+        testJavaPath = "/path/to/java/home";
+        when(toolchainManager.getToolchainFromBuildContext(any(), eq(session)))
+                .thenReturn(new DummyJdkToolchain(testJavaPath + "/bin/java"));
+
+        // when
+        try {
+            execMojo.execute();
+        } catch (Exception e) {
+            // ignore
+        }
+
+        // then
+        assertTrue(
+                Paths.get("target", "commandLineArguments").toFile().exists(),
+                "commandline arugments file should have been created");
     }
 
     @Test
